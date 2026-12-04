@@ -1,0 +1,7 @@
+# Python 3.12
+tastytrade==13.2.3      # tastytrade API + dxFeed (DXLink) streaming
+ib_insync==0.9.86       # Interactive Brokers historical ticks (backfill only)
+pandas==2.3.3
+numpy==2.5.3
+scipy==1.18.1
+anyio==4.15.1

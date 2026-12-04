@@ -1,0 +1,21 @@
+# DOCKET (PDUFA) OVERRIDES - read ONLY by roll_watch.py's DOCKET pass.
+#
+# NOT WATCH_keep.txt. That file bypasses the EARNINGS entry window as well as
+# the cap band, so a DOCKET name placed there is admitted on the earnings path
+# with its projected quarterly anchor - CAPR entered at 2027-02-09, 61 sessions
+# out, on 2026-11-16 before this file existed.
+#
+# WHAT A LINE HERE BYPASSES: the market-cap band and the vol20 bounds.
+# WHAT IT DOES NOT BYPASS: the entry window. An overridden name still enters
+# MIN_SESS..LEAD_DAYS before its anchor, so a decision eight months out does not
+# park a subscription slot. The override decides WHETHER a name is eligible,
+# never WHEN it is collected.
+#
+# The user, 2026-11-16, having seen both named as excluded: "Include them".
+CAPR    # PDUFA 2026-11-22 (Sun) -> anchor 2026-11-23. $0.6B, under the $1B cap
+        # floor. The NEAREST decision of all 34 in the calendar; excluding it
+        # meant the DOCKET segment missed its first live event.
+INSM    # PDUFA 2027-01-28 -> anchor 2027-01-29. $25B, inside the cap band, but
+        # rejected as TOO FAT: vol20 81,400 against the 25,000 ceiling. That
+        # ceiling is a DILUTION judgment made on earnings names and never tested
+        # on DOCKET. Admitted as the case that tests it. Enters mid-January.

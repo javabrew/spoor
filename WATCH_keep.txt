@@ -1,0 +1,21 @@
+# MANUAL OVERRIDE - names collected regardless of the 6-10 session entry rule
+# AND regardless of the $5-100B market-cap band.
+# roll_watch.py always includes these while their anchor is still ahead.
+# Keep this file short and delete entries once their anchor has passed: every
+# line here is a case that will NOT satisfy the window, admitted deliberately.
+#
+# CLEARED 2026-11-12. LUNR and WWW were here from the cheap-name era (user
+# 2026-11-10, 3 sessions only, anchor 11-12). Both anchors have arrived and the
+# $3-30 price regime they belonged to is gone - the user, 2026-11-12:
+# "3-30 useless. drop it, collect 5-100B market cap".
+#
+# 2026-11-16 - CAPR and INSM were briefly added here and REMOVED the same day.
+# WATCH_keep bypasses the EARNINGS window as well as the cap band, so CAPR was
+# admitted on the earnings path with its PROJECTED anchor 2027-02-09 - the wrong
+# event, 61 sessions out - and the DOCKET pass then dropped it as an "earnings
+# confound" with itself. DOCKET overrides live in WATCH_docket_keep.txt instead,
+# which only the DOCKET pass reads.
+
+# 2026-12-03 USER: "19.8 is ok" - CHWY under the $20 floor, anchor 2026-12-09 (BTO).
+# Delete after 2026-12-11 (anchor + POST).
+CHWY
