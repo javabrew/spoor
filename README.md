@@ -23,6 +23,9 @@ It is two things at once:
 About 590 Python scripts, 37 shell scripts and 50 method documents.
 Every file is described in **[FILES.md](FILES.md)**.
 
+Built by directing an AI coding agent. See
+[what it got wrong and how I caught it](#built-with-an-ai-coding-agent-what-it-got-wrong-and-how-i-caught-it).
+
 ---
 
 ## The idea in two minutes
@@ -223,24 +226,101 @@ the engineering effort is spent on keeping that collection unbroken and clean.
 
 ---
 
-## Engineering lessons worth knowing
+## Built with an AI coding agent: what it got wrong and how I caught it
 
-- **Silent failures are the worst failures.** The downloader once swallowed
-  feed errors and reported success. It now retries each chunk, makes two
-  further passes on a fresh session, and exits with an error above a 2% failure rate.
-- **Vendor behaviour changes.** dxFeed tick history once reached about 4 days;
-  it was later measured at the current session only. A reboot-missed day had
-  to be rebuilt from IB, then folded in with a marker.
+Most of this code was written by an AI coding agent (Claude Code) under my
+direction. I set the questions, the designs and the tests. The agent wrote and
+ran the code. My job was to judge what it produced.
+
+The agent was fast and usually right. When it was wrong, it was wrong with
+confidence. These are the failures that mattered, grouped by kind.
+
+### 1. Code that reported success while failing
+
+- **Swallowed errors.** The option-history downloader
+  ([collect_live.py](collect_live.py)) caught stream errors and treated them
+  as the normal end of data. A name whose download failed looked like a quiet
+  name. *Fix:* each chunk is retried; failed names get two more passes on a
+  fresh session; the run prints "N FAILED after retries" and exits non-zero
+  if more than 2% of names still fail.
+- **A cleaning step that deleted real data.** The agent added a step that
+  removed "duplicate" prints: same contract, same second, same price. They were
+  real trades, one order filled across several exchanges. *Caught by* checking
+  the raw tape against the exchange's published daily volume: raw matched on
+  100% of contract-days, so the cleaned tape undercounted. The step was
+  removed ([tns_clean.py](tns_clean.py) explains why it does not deduplicate).
+- **A rule biased toward the answer we wanted.** The buyer/seller classifier
+  ([aggr_rule.py](aggr_rule.py)) tested the ask side first. In a 1-2 cent
+  market, a trade *at the bid* was labelled a buy: 600 of 92,040 orders, 77%
+  of them in one stock. "Buy" is the side the detector reads, so the bug
+  inflated the signal. *Fix:* nearest side wins; dead centre is unclassified.
+- **Header drift.** An append-only writer ([tns_oi.py](tns_oi.py)) added
+  columns under an old header for over two weeks, so every reader silently
+  misaligned the new rows. *Fix:* the file was rebuilt, and the writer now
+  refuses to append under a different header.
+- **Cleanup that deleted a live event.** The FDA-calendar builder
+  ([pdufa_cal.py](pdufa_cal.py)) pruned every date already passed, including
+  a decision the watch list still needed for its post-event window. *Fix:*
+  keep 14 days of passed dates.
+
+### 2. Claims about outside systems, stated as fact after one probe
+
+- **How far back the tick feed reaches.** The agent first wrote that dxFeed
+  tick history was "live only". It later found about 4 days of history and
+  built a backfill on it ([tns_backfill.py](tns_backfill.py)). Weeks later a
+  reboot-missed day recovered 1 trade: the depth had become the current
+  session only. That day was rebuilt from Interactive Brokers
+  ([ib_tns_day.py](ib_tns_day.py), [ib_fold.py](ib_fold.py)), with every
+  row marked as backfilled.
+- **Event dates.** The agent projected the next earnings date as "last report
+  + 91 days". Checked against confirmed dates, it was wrong for 14 of 17
+  names, by up to two weeks ([earn_forward.py](earn_forward.py) replaced it).
+
+### 3. Results that passed the check but not the problem
+
+This is the category that matters most. Each result looked significant under
+the test the agent chose.
+
+- **Data coverage tied to the outcome.** The quote backfill
+  ([fill_quotes_all.py](fill_quotes_all.py)) processed winners first. When it
+  stopped, winners had 11.5% quote coverage and losers 6.0%. Any feature that
+  needs a quote would then "predict" the outcome. *Fix:* outcome-blind work
+  order, and a coverage check by group before any test.
+- **Activity in disguise.** A +29-point effect fell to -2 once controls were
+  matched on trading activity ([FROZEN_block.md](FROZEN_block.md)). Six
+  separate "informed trading" markers turned out to measure how busy a stock
+  was.
+- **Too few independent observations.** An effect of 3.34x on 13 event dates
+  became 0.64x on 174 dates. Events cluster by day and sector, so the count
+  that matters is dates, not cases.
+- **The real noise floor.** In a feature search, shuffled labels reached 2.05
+  standard errors a quarter of the time. A result has to beat the shuffled
+  ceiling, not a coin flip.
+- **Failing forward.** A published academic measure scored 0.422 in-sample
+  and 0.506 on 336 fresh cases, where 0.5 is chance ([FROZEN_hu.md](FROZEN_hu.md)).
+
+### What this taught me about directing an agent
+
+- Ask "what would this look like if it were broken?" before "does it run?"
+  A crash is cheap. A quiet success that is wrong is expensive.
+- Make failure loud: non-zero exit codes, refusals on a schema mismatch,
+  failure counts in every summary.
+- Check a pipeline against an independent number (exchange daily volume, OCC
+  open interest), never only against itself.
+- Treat claims about outside systems as dated measurements, and re-probe
+  before relying on them.
+- Write the rule down before scoring it ([FROZEN_*.md](FILES.md)). Otherwise
+  the tuning drifts toward the result.
+- Long sessions lose context. The agent repeated a mistake it had been
+  corrected on, computing moneyness from the wrong day's price, four times.
+  Written rules and notes it re-reads fixed most of that.
+
+### Data lessons
+
 - **Open interest is a minefield.** It lags a session, can be provisional, and
   reports 0 when it means "unknown". One check (`|ΔOI| ≤ volume`) found 7.7% of
   rows impossible under a single convention.
-- **Spot at the time.** Moneyness computed from the event-day close instead of
-  the trade-time price broke four separate results.
 - **Prints are not orders.** One order across four exchanges is one decision.
-- **Duplicate-looking prints can be real.** A "deduplication" step was removed
-  after it was shown to undercount daily volume.
-- **Header drift.** Append-only CSVs gained columns over time. Writers now
-  refuse to append when the existing header differs.
 
 ---
 
